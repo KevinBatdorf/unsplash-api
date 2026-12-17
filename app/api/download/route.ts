@@ -5,11 +5,23 @@ export async function OPTIONS(req: NextRequest) {
     return cors(req, new NextResponse(null))
 }
 
-export async function POST(req: NextRequest) {
-    const hasBody = req.headers.get('content-length') !== '0'
-    if (!hasBody) return cors(req, NextResponse.json({}, { status: 400 }))
+const badRequest = (req: NextRequest) =>
+    cors(req, NextResponse.json({}, { status: 400 }))
 
-    const url = await req.text()
+export async function POST(req: NextRequest) {
+    let url: URL
+    try {
+        url = new URL(await req.text())
+    } catch {
+        return badRequest(req)
+    }
+
+    // Any other URL would receive the access key in the Authorization header.
+    const isUnsplashDownload =
+        url.origin === 'https://api.unsplash.com' &&
+        /^\/photos\/[\w-]+\/download$/.test(url.pathname)
+    if (!isUnsplashDownload) return badRequest(req)
+
     after(
         fetch(url, {
             method: 'GET',
